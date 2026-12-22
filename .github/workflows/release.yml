@@ -1,3 +1,4 @@
+```yaml
 name: Build & Publish Release
 
 on:
@@ -10,67 +11,37 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Test Suite (Linux)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/prepare-and-test
-        with:
-          python-version: "3.12"
-
   build-executables:
-    name: Build (${{ matrix.target_name }})
-    runs-on: ${{ matrix.os }}
-    # Freeze Linux on glibc 2.36. Python from the hosted runner requires
-    # newer glibc even when the source tests pass on Debian 12.
-    container: ${{ matrix.build_container }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target_name: Windows-x64
-            os: windows-latest
-          - target_name: macOS-arm64
-            os: macos-latest
-          - target_name: Linux-x64
-            os: ubuntu-latest
-            build_container: public.ecr.aws/docker/library/python:3.12-slim-bookworm
+    name: Build (Windows-x64)
+    runs-on: windows-latest
 
     steps:
       - uses: actions/checkout@v6
+
       - uses: ./.github/actions/prepare-and-test
         with:
           python-version: "3.12"
           packaging: "true"
 
-      - name: Build standalone GUI executable (.exe / .app / .dmg)
+      - name: Build standalone GUI executable (.exe)
         run: python scripts/build_release.py --clean
-
-      - name: Start the archived Linux executable
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          unpacked=$(mktemp -d)
-          tar -xzf dist/release/ContiTool-v*-linux-*.tar.gz -C "$unpacked"
-          cd "$unpacked"
-          ./ContiTool/ContiTool --lang en gui --help
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ContiTool-${{ matrix.target_name }}
+          name: ContiTool-Windows-x64
           path: dist/release/*
           if-no-files-found: error
-          compression-level: 0  # Already compressed archives and disk images.
+          compression-level: 0
 
   publish-github-release:
     name: Publish GitHub Release
-    needs: [test, build-executables]
+    needs: build-executables
     permissions:
       contents: write
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -81,7 +52,7 @@ jobs:
         id: notes
         run: python3 scripts/release_notes.py
 
-      - name: Download all platform release archives
+      - name: Download Windows release archive
         uses: actions/download-artifact@v4
         with:
           path: release-assets
@@ -103,3 +74,4 @@ jobs:
           body_path: ${{ steps.notes.outputs.has_changelog == 'true' && 'release_notes.md' || '' }}
           generate_release_notes: ${{ steps.notes.outputs.has_changelog != 'true' }}
           files: release-assets/*
+```
