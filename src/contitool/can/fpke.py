@@ -1027,8 +1027,9 @@ def fpke_try_detect_sw_profile(
         return "1651"
     if sw.startswith("05"):
         return "0510"
+    """TEST WILL 0611 WORK ON 0510"""
     if sw.startswith("06"):
-        return "0640"
+        return "0510"
     if sw.startswith("4197"):
         return "4197"
     if sw.startswith("4192"):
