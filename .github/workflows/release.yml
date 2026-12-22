@@ -11,22 +11,24 @@ permissions:
   contents: read
 
 jobs:
-  build-executables:
+  build-windows:
     name: Build (Windows-x64)
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@v6
 
-      - uses: ./.github/actions/prepare-and-test
+      - name: Prepare packaging environment
+        uses: ./.github/actions/prepare-and-test
         with:
           python-version: "3.12"
           packaging: "true"
 
-      - name: Build standalone GUI executable (.exe)
+      - name: Build Windows executable
         run: python scripts/build_release.py --clean
 
-      - name: Upload build artifacts
+      - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: ContiTool-Windows-x64
@@ -34,13 +36,13 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  publish-github-release:
+  publish-release:
     name: Publish GitHub Release
-    needs: build-executables
-    permissions:
-      contents: write
+    needs: build-windows
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -48,30 +50,25 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Extract release notes from CHANGELOG.md
+      - name: Extract release notes
         id: notes
         run: python3 scripts/release_notes.py
 
-      - name: Download Windows release archive
+      - name: Download Windows build
         uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
 
-      - name: Package translation tools and verify release checksums
+      - name: Package translation tools and verify checksums
         run: |
           python3 scripts/build_release.py --translation-kit release-assets
           cd release-assets
           sha256sum ContiTool-"${GITHUB_REF_NAME}"-* > SHA256SUMS
           sha256sum --check SHA256SUMS
 
-      - name: Create / Update GitHub Release
+      - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: ${{ steps.notes.outputs.release_name }}
-          prerelease: ${{ steps.notes.outputs.is_prerelease == 'true' }}
-          make_latest: ${{ steps.notes.outputs.make_latest }}
-          body_path: ${{ steps.notes.outputs.has_changelog == 'true' && 'release_notes.md' || '' }}
-          generate_release_notes: ${{ steps.notes.outputs.has_changelog != 'true' }}
-          files: release-assets/*
-```
+          prerelease: ${{ steps.notes.outputs.is
