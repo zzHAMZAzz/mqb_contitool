@@ -1,7 +1,6 @@
-```yaml
 name: Build & Publish Release
 
-on:
+'on':
   push:
     tags:
       - "v*"
@@ -71,4 +70,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: ${{ steps.notes.outputs.release_name }}
-          prerelease: ${{ steps.notes.outputs.is
+          prerelease: ${{ steps.notes.outputs.is_prerelease == 'true' }}
+          make_latest: ${{ steps.notes.outputs.make_latest }}
+          body_path: ${{ steps.notes.outputs.has_changelog == 'true' && 'release_notes.md' || '' }}
+          generate_release_notes: ${{ steps.notes.outputs.has_changelog != 'true' }}
+          files: release-assets/*
